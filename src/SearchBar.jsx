@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 function SearchBar() {
@@ -6,7 +6,7 @@ function SearchBar() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  function handleSubmit(e) {
+  const handleSubmit = useCallback((e) => {
     e.preventDefault();
     const params = new URLSearchParams(location.search);
     if (term.trim()) {
@@ -15,7 +15,7 @@ function SearchBar() {
       params.delete("search");
     }
     navigate({ pathname: "/", search: params.toString() });
-  }
+  }, [term, location.search, navigate]);
 
   return (
     <form className="search-bar" onSubmit={handleSubmit}>

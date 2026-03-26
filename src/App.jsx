@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import NewsList from "./NewsList";
 import ArticlePage from "./ArticlePage";
@@ -6,7 +6,7 @@ import CategoryFilter from "./CategoryFilter";
 import SearchBar from "./SearchBar";
 import "./App.css";
 
-function App() {
+const App = memo(function App() {
   return (
     <Router>
       <div className="app-container">
@@ -24,6 +24,6 @@ function App() {
       </div>
     </Router>
   );
-}
+});
 
 export default App;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import NewsCard from "./NewsCard";
 import { useLocation } from "react-router-dom";
 
@@ -7,6 +7,7 @@ function useQuery() {
 }
 
 const BASE_URL = "https://socialnews.xyz/wp-json/wp/v2/posts?_embed";
+const ARTICLES_PER_PAGE = 10;
 
 function NewsList() {
   const [articles, setArticles] = useState([]);
@@ -18,21 +19,25 @@ function NewsList() {
   const category = query.get("category");
   const search = query.get("search");
 
-  const observer = useRef();
+  const observerRef = useRef(null);
+  const loadMoreRef = useRef(null);
 
+  // Reset articles when filters change
   useEffect(() => {
     setArticles([]);
     setPage(1);
     setHasMore(true);
   }, [category, search]);
 
-  useEffect(() => {
-    async function fetchArticles() {
-      setLoading(true);
-      let url = `${BASE_URL}&per_page=10&page=${page}`;
-      if (category) url += `&categories=${category}`;
-      if (search) url += `&search=${encodeURIComponent(search)}`;
+  const fetchArticles = useCallback(async () => {
+    if (loading) return;
+    
+    setLoading(true);
+    let url = `${BASE_URL}&per_page=${ARTICLES_PER_PAGE}&page=${page}`;
+    if (category) url += `&categories=${category}`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
 
+    try {
       const res = await fetch(url);
       if (!res.ok) {
         setHasMore(false);
@@ -41,30 +46,43 @@ function NewsList() {
       }
       const data = await res.json();
       setArticles(prev => [...prev, ...data]);
-      setHasMore(data.length === 10);
+      setHasMore(data.length === ARTICLES_PER_PAGE);
+    } catch (error) {
+      console.error("Failed to fetch articles:", error);
+      setHasMore(false);
+    } finally {
       setLoading(false);
     }
-    fetchArticles();
-  }, [page, category, search]);
-
-  const lastArticleRef = useRef();
+  }, [page, category, search, loading]);
 
   useEffect(() => {
+    fetchArticles();
+  }, [fetchArticles]);
+
+  // Setup Intersection Observer for infinite scroll
+  useEffect(() => {
     if (loading || !hasMore) return;
-    if (lastArticleRef.current) lastArticleRef.current.disconnect();
-    lastArticleRef.current = new window.IntersectionObserver(entries => {
+
+    observerRef.current = new window.IntersectionObserver(entries => {
       if (entries[0].isIntersecting) {
         setPage(prev => prev + 1);
       }
-    });
-    if (document.getElementById("end-of-list")) {
-      lastArticleRef.current.observe(document.getElementById("end-of-list"));
+    }, { rootMargin: "100px" });
+
+    if (loadMoreRef.current) {
+      observerRef.current.observe(loadMoreRef.current);
     }
-  }, [loading, hasMore, articles]);
+
+    return () => {
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+    };
+  }, [loading, hasMore]);
 
   return (
     <div className="news-list">
-      {articles.map((article, i) => (
+      {articles.map((article) => (
         <NewsCard
           key={article.id}
           article={article}
@@ -73,7 +91,7 @@ function NewsList() {
       ))}
       {loading && <p>Loading...</p>}
       {!loading && hasMore && (
-        <div id="end-of-list" style={{ height: "20px" }} />
+        <div ref={loadMoreRef} style={{ height: "20px" }} />
       )}
       {!hasMore && <p style={{ textAlign: "center" }}>No more articles</p>}
     </div>
